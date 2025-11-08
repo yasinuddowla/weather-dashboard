@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Weather Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Simple spinner */
+    .spinner {
+      border-top-color: transparent;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 min-h-screen flex items-center justify-center p-6">
+  <main class="w-full max-w-2xl">
+    <header class="mb-6">
+      <h1 class="text-2xl font-semibold text-slate-800">Weather Dashboard</h1>
+      <p class="text-sm text-slate-500 mt-1">Enter a city name to fetch current weather information.</p>
+    </header>
+
+    <section class="bg-white shadow-sm rounded-lg p-6">
+      <form id="searchForm" class="flex gap-3 items-center" onsubmit="return false;">
+        <label for="city" class="sr-only">City</label>
+        <input id="city" name="city" type="text" placeholder="e.g., Dhaka, London" required
+               class="flex-1 px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-400" />
+
+        <button id="searchBtn" type="submit"
+                class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-md focus:outline-none focus:ring-2 focus:ring-sky-400">
+          Search
+        </button>
+      </form>
+
+      <div id="message" class="mt-4 text-sm text-red-600" role="status" aria-live="polite"></div>
+
+      <div id="result" class="mt-6 hidden">
+        <article class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center p-4 border border-slate-100 rounded-md">
+          <div class="col-span-1 flex items-center gap-4">
+            <img id="weatherIcon" src="" alt="" class="w-24 h-24" />
+            <div>
+              <h2 id="location" class="text-lg font-medium text-slate-800"></h2>
+              <p id="description" class="text-sm text-slate-500"></p>
+            </div>
+          </div>
+
+          <div class="col-span-1 flex flex-col gap-1">
+            <div class="text-sm text-slate-500">Temperature</div>
+            <div id="temp" class="text-2xl font-semibold text-slate-800"></div>
+
+            <div class="mt-2 text-sm text-slate-500">Feels like</div>
+            <div id="feels" class="text-sm text-slate-700"></div>
+          </div>
+
+          <div class="col-span-1 grid grid-cols-2 gap-2">
+            <div class="p-3 bg-slate-50 rounded-md text-center">
+              <div class="text-xs text-slate-500">Humidity</div>
+              <div id="humidity" class="text-sm font-medium text-slate-800 mt-1"></div>
+            </div>
+            <div class="p-3 bg-slate-50 rounded-md text-center">
+              <div class="text-xs text-slate-500">Wind</div>
+              <div id="wind" class="text-sm font-medium text-slate-800 mt-1"></div>
+            </div>
+            <div class="p-3 bg-slate-50 rounded-md text-center">
+              <div class="text-xs text-slate-500">Pressure</div>
+              <div id="pressure" class="text-sm font-medium text-slate-800 mt-1"></div>
+            </div>
+            <div class="p-3 bg-slate-50 rounded-md text-center">
+              <div class="text-xs text-slate-500">Cloudiness</div>
+              <div id="clouds" class="text-sm font-medium text-slate-800 mt-1"></div>
+            </div>
+          </div>
+        </article>
+
+        <footer class="mt-4 text-xs text-slate-500">
+          Data supplied by OpenWeatherMap.
+        </footer>
+      </div>
+
+      <div id="loading" class="mt-6 hidden">
+        <div class="inline-flex items-center gap-3 text-slate-600">
+          <div class="w-5 h-5 border-2 border-slate-300 border-t-sky-600 rounded-full spinner"></div>
+          <span>Fetching weather data...</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="recentSearchesWrap" class="mt-4 hidden">
+      <h3 class="text-sm font-medium text-slate-700">Recent searches</h3>
+      <ul id="recentSearches" class="mt-2 space-y-2 text-sm text-slate-600"></ul>
+    </section>
+  </main>
+
+  <script>
+    const searchForm = document.getElementById('searchForm');
+    const cityInput = document.getElementById('city');
+    const searchBtn = document.getElementById('searchBtn');
+    const messageDiv = document.getElementById('message');
+    const resultDiv = document.getElementById('result');
+    const loadingDiv = document.getElementById('loading');
+    const recentSearchesWrap = document.getElementById('recentSearchesWrap');
+    const recentSearches = document.getElementById('recentSearches');
+
+    // Mock weather data for valid cities
+    const mockWeatherData = {
+      'dhaka': {
+        name: 'Dhaka',
+        country: 'BD',
+        temp: 28,
+        feelsLike: 32,
+        description: 'Partly Cloudy',
+        icon: 'https://openweathermap.org/img/wn/02d@2x.png',
+        humidity: 75,
+        wind: 12,
+        pressure: 1013,
+        clouds: 40
+      },
+      'london': {
+        name: 'London',
+        country: 'GB',
+        temp: 15,
+        feelsLike: 14,
+        description: 'Light Rain',
+        icon: 'https://openweathermap.org/img/wn/10d@2x.png',
+        humidity: 82,
+        wind: 8,
+        pressure: 1008,
+        clouds: 90
+      },
+      'new york': {
+        name: 'New York',
+        country: 'US',
+        temp: 22,
+        feelsLike: 24,
+        description: 'Clear Sky',
+        icon: 'https://openweathermap.org/img/wn/01d@2x.png',
+        humidity: 65,
+        wind: 10,
+        pressure: 1015,
+        clouds: 5
+      },
+      'tokyo': {
+        name: 'Tokyo',
+        country: 'JP',
+        temp: 20,
+        feelsLike: 21,
+        description: 'Cloudy',
+        icon: 'https://openweathermap.org/img/wn/03d@2x.png',
+        humidity: 70,
+        wind: 6,
+        pressure: 1010,
+        clouds: 75
+      },
+      'paris': {
+        name: 'Paris',
+        country: 'FR',
+        temp: 18,
+        feelsLike: 17,
+        description: 'Overcast',
+        icon: 'https://openweathermap.org/img/wn/04d@2x.png',
+        humidity: 78,
+        wind: 9,
+        pressure: 1012,
+        clouds: 100
+      },
+      'sydney': {
+        name: 'Sydney',
+        country: 'AU',
+        temp: 25,
+        feelsLike: 27,
+        description: 'Sunny',
+        icon: 'https://openweathermap.org/img/wn/01d@2x.png',
+        humidity: 60,
+        wind: 15,
+        pressure: 1018,
+        clouds: 10
+      }
+    };
+
+    // Store recent searches
+    let recentSearchesList = JSON.parse(localStorage.getItem('recentSearches')) || [];
+
+    // Display recent searches
+    function displayRecentSearches() {
+      if (recentSearchesList.length > 0) {
+        recentSearchesWrap.classList.remove('hidden');
+        recentSearches.innerHTML = recentSearchesList.slice(0, 5).map(city => 
+          `<li class="cursor-pointer hover:text-sky-600" onclick="searchCity('${city}')">${city}</li>`
+        ).join('');
+      } else {
+        recentSearchesWrap.classList.add('hidden');
+      }
+    }
+
+    // Search city function
+    function searchCity(cityName) {
+      cityInput.value = cityName;
+      handleSearch();
+    }
+
+    // Handle form submission
+    function handleSearch() {
+      const city = cityInput.value.trim().toLowerCase();
+      
+      if (!city) {
+        showMessage('Please enter a city name.', 'error');
+        return;
+      }
+
+      // Hide previous results and messages
+      resultDiv.classList.add('hidden');
+      messageDiv.textContent = '';
+      messageDiv.classList.add('hidden');
+      
+      // Show loading
+      loadingDiv.classList.remove('hidden');
+      searchBtn.disabled = true;
+
+      // Simulate API call delay
+      setTimeout(() => {
+        loadingDiv.classList.add('hidden');
+        searchBtn.disabled = false;
+
+        // Check if city is in mock data
+        const weatherData = mockWeatherData[city];
+        
+        if (weatherData) {
+          // Display weather data
+          displayWeatherData(weatherData);
+          
+          // Add to recent searches
+          if (!recentSearchesList.includes(weatherData.name)) {
+            recentSearchesList.unshift(weatherData.name);
+            recentSearchesList = recentSearchesList.slice(0, 10);
+            localStorage.setItem('recentSearches', JSON.stringify(recentSearchesList));
+            displayRecentSearches();
+          }
+        } else {
+          showMessage(`City "${cityInput.value.trim()}" not found. Please try a valid city name.`, 'error');
+        }
+      }, 800);
+    }
+
+    // Display weather data
+    function displayWeatherData(data) {
+      document.getElementById('location').textContent = `${data.name}, ${data.country}`;
+      document.getElementById('description').textContent = data.description;
+      document.getElementById('weatherIcon').src = data.icon;
+      document.getElementById('weatherIcon').alt = data.description;
+      document.getElementById('temp').textContent = `${data.temp}°C`;
+      document.getElementById('feels').textContent = `${data.feelsLike}°C`;
+      document.getElementById('humidity').textContent = `${data.humidity}%`;
+      document.getElementById('wind').textContent = `${data.wind} km/h`;
+      document.getElementById('pressure').textContent = `${data.pressure} hPa`;
+      document.getElementById('clouds').textContent = `${data.clouds}%`;
+      
+      resultDiv.classList.remove('hidden');
+    }
+
+    // Show message
+    function showMessage(text, type = 'error') {
+      messageDiv.textContent = text;
+      messageDiv.classList.remove('hidden');
+      if (type === 'error') {
+        messageDiv.classList.add('text-red-600');
+        messageDiv.classList.remove('text-green-600');
+      } else {
+        messageDiv.classList.add('text-green-600');
+        messageDiv.classList.remove('text-red-600');
+      }
+    }
+
+    // Form submit handler
+    searchForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      handleSearch();
+    });
+
+    // Initialize recent searches display
+    displayRecentSearches();
+  </script>
+</body>
+</html>
